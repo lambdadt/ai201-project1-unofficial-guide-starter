@@ -11,6 +11,8 @@
 
 <!-- What domain did you choose? Why is this knowledge valuable and hard to find through official channels? -->
 
+A collection of official documents relevant to incoming and current international students in Georgia Tech's Master of Science in Computer Science (MSCS) program. This corpus includes information on admissions, program details, and degree completion requirements. It also contains documents particularly useful for international students, such as information on OPT, CPT, and taxes.
+
 ---
 
 ## Documents
@@ -20,16 +22,16 @@
 
 | # | Source | Description | URL or location |
 |---|--------|-------------|-----------------|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
-| 5 | | | |
-| 6 | | | |
-| 7 | | | |
-| 8 | | | |
-| 9 | | | |
-| 10 | | | |
+| 1 | MSCS Admissions | MSCS Handbook | https://www.cc.gatech.edu/sites/default/files/documents/2025/MSCS%20Handbook%202025.pdf |
+| 2 | MSCS Admissions | MSCS Specializations | https://prod-cc.cc.gatech.edu/ms-computer-science-specializations |
+| 3 | MSCS Admissions | MSCS Programme Info | https://www.cc.gatech.edu/degree-programs/master-science-computer-science |
+| 4 | MSCS Admissions | Admission Requirements | https://www.cc.gatech.edu/ms-computer-science-admission-requirements |
+| 5 | MSCS Admissions | Admissions FAQ | https://www.cc.gatech.edu/ms-computer-science-admissions-faq |
+| 6 | Office of International Education | Optional Practical Training | https://isss.oie.gatech.edu/content/optional-practical-training |
+| 7 | Office of International Education | Curricular Practical Training | https://isss.oie.gatech.edu/content/curricular-practical-training-cpt-georgia-tech |
+| 8 | Finance | Tax Information | https://finaid.gatech.edu/manage-aid/tax-information |
+| 9 | Office of International Education | Tax Resources for International Students | https://isss.oie.gatech.edu/content/tax-resources |
+| 10 | Office of International Education | Travel Guidelines for International Students | https://isss.oie.gatech.edu/isss/travel |
 
 ---
 
@@ -41,10 +43,13 @@
      A review-heavy corpus warrants different chunking than a long FAQ. -->
 
 **Chunk size:**
+1000
 
 **Overlap:**
+100
 
 **Reasoning:**
+1000 - 2000 is a good chunk size in characters, and overlap should be 10-20% of the chunk size, according to <https://www.newline.co/@zaoyang/fixed-size-chunking-in-rag-pipelines-a-guide--af509f11>.
 
 ---
 
@@ -57,10 +62,13 @@
      support, accuracy on domain-specific text, latency? -->
 
 **Embedding model:**
+all-MiniLM-L6-v2
 
 **Top-k:**
+5
 
 **Production tradeoff reflection:**
+If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-dimension, 256-token context window) to a larger model like BAAI/bge-large-en-v1.5 (1024-dimension, 512-token context window). The larger context window would better capture long FAQ entries and policy paragraphs without splitting them mid-sentence during embedding, and the higher-dimensional embeddings would improve retrieval precision for domain-specific queries that use specialized immigration or academic terminology. The tradeoff is increased latency and storage — larger embeddings mean a bigger vector index and slower similarity searches — but for a production system serving international students who need accurate, up-to-date answers about visas and degree requirements, the accuracy gain outweighs the performance cost.
 
 ---
 

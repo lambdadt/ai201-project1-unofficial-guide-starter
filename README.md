@@ -7,6 +7,32 @@
 
 ---
 
+## Setup
+
+### Install dependencies
+
+```bash
+uv pip install -r requirements.txt
+uv pip install pdfplumber
+```
+
+### Configure API key
+
+```bash
+cp .env.example .env
+# Edit .env and replace your_key_here with your Groq API key
+```
+
+### Run the ingestion pipeline
+
+```bash
+uv run python main.py
+```
+
+This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, and splits into chunks (1000 characters with 100-character overlap). It prints a summary of documents loaded and per-file chunk counts.
+
+---
+
 ## Domain
 
 <!-- What topic or category of knowledge does your system cover?

@@ -81,11 +81,11 @@ If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-
 
 | # | Question | Expected answer |
 |---|----------|-----------------|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
+| 1 | How long can I work on OPT, and what happens if I'm unemployed? | Post-completion OPT is 12 months. Students get a 90-day unemployment allowance — days start accruing from the approved OPT start date on the EAD card if the student has no employment. Exceeding 90 days of unemployment terminates the OPT authorization. Students become eligible for another 12 months at each higher degree level. |
+| 2 | What are the eligibility requirements to apply for CPT at Georgia Tech? | Must have completed at least one full academic year (fall + spring) of full-time enrollment inside the U.S. Must have completed sufficient coursework in the major. Must have permission from the academic program. Transfer students can apply as early as their second semester. Online students transferring to the Atlanta campus need one full academic year on campus first. Medical/academic reduced course loads generally don't impact eligibility. |
+| 3 | What GRE score do I need to apply for the MSCS program? | GRE scores are required for the Atlanta Campus MSCS program. Expected minimums: 153 Verbal, 155 Quantitative, 3.0 Analytical Writing. Scores below these minimums don't automatically disqualify an applicant — applications are reviewed holistically. |
+| 4 | What travel documents and signatures do international students need to re-enter the US? | The travel document enumerates: F-1/J-1 students in Active SEVIS status can travel with the "required documentation." It does not list specific documents in the main body — it points readers to an FAQ (which was not fully captured in the text extraction). The document emphasizes that travel carries risk and advises consulting OIE advisors before traveling. This is a deliberately thin source — a good test of whether the system fabricates details the document doesn't contain. |
+| 5 | What tax resources are available for international students at Georgia Tech? | Sprintax tax preparation software (access codes available through iStart). Form 8843 must be filed by all international students present in the U.S. The Office of Scholarships and Financial Aid (OSFA) can answer general tax questions. The Bursar's Office handles treaty-based tax withholding exemptions (Form W-8BEN). Sprintax covers federal returns; state returns are available for a separate fee. |
 
 ---
 
@@ -95,9 +95,9 @@ If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-
      Consider: noisy or inconsistent documents, missing source attribution, off-topic
      retrieval, chunks that split key information across boundaries. -->
 
-1.
+1. **Fixed-size chunking splits related policies across boundaries.** The corpus has long FAQ-style documents (oie_cpt.txt is 36 chunks, oie_opt.txt is 31 chunks) where eligibility criteria, application steps, and edge cases are spread across multiple paragraphs. A 1000-character fixed split can cut a multi-part requirement (e.g., CPT eligibility conditions + exceptions) across two different chunks, so retrieval only gets half the picture. The 100-character overlap mitigates this somewhat, but it doesn't guarantee that logically related paragraphs stay together. This could cause the LLM to answer from an incomplete view of a policy.
 
-2.
+2. **The embedding model may not capture domain-specific immigration terminology.** `all-MiniLM-L6-v2` is a general-purpose model trained on broad web text. Acronyms like OPT, CPT, I-20, SEVIS, and EAD are immigration-specific and may not have strong semantic associations in the model's training distribution. A query like "What paperwork do I need to travel?" might not map well to a chunk about "I-20 travel signatures" because the model doesn't know that "paperwork" and "I-20" are related concepts. This could cause retrieval to return chunks from semantically adjacent but wrong documents — for example, pulling OPT-related I-20 content for a travel question.
 
 ---
 

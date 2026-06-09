@@ -103,11 +103,32 @@ If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-
 
 ## Architecture
 
-<!-- Draw a diagram of your pipeline showing the five stages:
-     Document Ingestion → Chunking → Embedding + Vector Store → Retrieval → Generation
-     Label each stage with the tool or library you're using.
-     You can use ASCII art, a Mermaid diagram, or embed a sketch as an image.
-     You'll use this diagram as context when prompting AI tools to implement each stage. -->
+```
+  documents/                   ingestion.py             sentence-            chromadb
+  .txt + .pdf                  clean_text()             transformers
+       |                            |                        |                   |
+       v                            v                        v                   v
++----------------+   text   +------------+   chunks   +-------------+   vectors   +-----------+
+|  DOCUMENT      | -------> | CHUNKING   | ---------> | EMBEDDING   | ----------> | VECTOR    |
+|  INGESTION     |          |            |            |             |             | STORE     |
+|                |          | chunk_size |            | all-MiniLM  |             |           |
+| pdfplumber     |          | = 1000     |            | -L6-v2      |             | ChromaDB  |
+| (for PDFs)     |          | overlap    |            |             |             |           |
+|                |          | = 100      |            |             |             |           |
++----------------+          +------------+            +-------------+             +-----------+
+                                                                                         |
+                                                                                         | query
+                                                                                         v
++----------------+                                                              +-----------+
+|  GENERATION    |  <---------------------------------------------------------- | RETRIEVAL |
+|                |                    top-k chunks                              |           |
+| Groq API       |                                                              | top-k = 5 |
+| (LLaMA/Mixtral)|                                                              |           |
++----------------+                                                              +-----------+
+      |
+      v
+  answer
+```
 
 ---
 
@@ -125,6 +146,16 @@ If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-
 
 **Milestone 3 — Ingestion and chunking:**
 
+- **Tool**: OpenCode harness with DeepSeek V4 Pro
+- **Input**: Gave it the Chunking Strategy (1000 chars, 100 overlap), the Documents table (9 `.txt` + 1 `.pdf`), and told it to use `pdfplumber` for PDFs.
+- **Expected output**: An `ingestion.py` with functions to load/clean/chunk documents, wired into `main.py` to print chunk counts per file.
+- **Verification**: Run `uv run python main.py` — 10 documents loaded, 195 chunks. Spot-check a few chunks to see they aren't cut mid-word. (They were — fixed-size splits without paragraph awareness cut sentences in half.)
+
 **Milestone 4 — Embedding and retrieval:**
+
+- **Tool**: OpenCode harness with DeepSeek V4 Pro
+- **Input**: Gave it the Retrieval Approach section (all-MiniLM-L6-v2, top-k=5), the Architecture diagram showing the embedding → ChromaDB → retrieval flow, and the chunk format from `ingestion.py` (`{filename, chunk_id, content}`). Also asked for incremental embedding (skip files already in DB) and an argparse `--skip-embed` flag.
+- **Expected output**: An `embed_chunks.py` with `embed_and_store()` (embeds chunks with `SentenceTransformer`, stores in ChromaDB with filename/chunk_id metadata, skips already-indexed files) and `retrieve()` (embeds query, queries ChromaDB, returns top-k chunks with distances). Updated `main.py` to wire embedding after ingestion and run five sample queries (OPT, CPT, admissions, specializations, taxes).
+- **Verification**: Fresh run stored 195 chunks and returned relevant results for all 5 queries (OPT query returned exclusively `oie_opt.txt` chunks). Second run showed `New chunks stored: 0, Already indexed (skipped): 195 chunks`. `--skip-embed` skipped embedding but still retrieved from existing DB. Distance scores were tight (0.74–1.04) indicating semantically focused retrieval across all query types.
 
 **Milestone 5 — Generation and interface:**

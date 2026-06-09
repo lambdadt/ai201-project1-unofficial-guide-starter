@@ -23,22 +23,30 @@ cp .env.example .env
 # Edit .env and replace your_key_here with your Groq API key
 ```
 
-### Run the ingestion pipeline
+### Run the pipeline
 
 ```bash
 uv run python main.py
 ```
 
-This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, and splits into chunks (1000 characters with 100-character overlap). It prints a summary of documents loaded and per-file chunk counts.
+This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, splits into chunks (1000 characters with 100-character overlap), embeds them with `all-MiniLM-L6-v2`, and stores vectors in a local ChromaDB. It then runs five sample queries (`What is OPT?`, etc.) and prints the top 3 retrieved chunks per query with distance scores.
+
+Re-running is safe: files already in ChromaDB are skipped, so only new or changed documents get embedded.
+
+```bash
+# Skip embedding entirely (run retrieval on the existing ChromaDB):
+uv run python main.py --skip-embed
+```
+
+To reset the vector store, delete the `chroma_db/` directory and re-run.
 
 ---
 
 ## Domain
 
-<!-- What topic or category of knowledge does your system cover?
-     Why is this knowledge valuable, and why is it hard to find through official channels?
-     Example: "Student reviews of CS professors at [university] — useful because official
-     course descriptions don't reflect teaching style, exam difficulty, or workload." -->
+A collection of official documents relevant to incoming and current international students in Georgia Tech's Master of Science in Computer Science (MSCS) program. This corpus includes information on admissions, program details, and degree completion requirements. It also contains documents particularly useful for international students, such as information on OPT, CPT, and taxes.
+
+This knowledge is valuable because international students must navigate requirements spread across multiple offices (College of Computing, Office of International Education, Financial Aid) — there is no single official guide that unifies admissions, visa compliance, and tax obligations in one place.
 
 ---
 
@@ -50,49 +58,36 @@ This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, and s
 
 | # | Source | Type | URL or file path |
 |---|--------|------|-----------------|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
-| 5 | | | |
-| 6 | | | |
-| 7 | | | |
-| 8 | | | |
-| 9 | | | |
-| 10 | | | |
+| 1 | MSCS Handbook 2025 | PDF | documents/MSCS Handbook 2025.pdf |
+| 2 | MSCS Specializations | TXT | documents/mscs_specializations.txt |
+| 3 | MSCS Programme Info | TXT | documents/mscs_programme_info.txt |
+| 4 | MSCS Admission Requirements | TXT | documents/mscs_admissions_requirements.txt |
+| 5 | MSCS Admissions FAQ | TXT | documents/mscs_admissions_faq.txt |
+| 6 | Optional Practical Training (OPT) | TXT | documents/oie_opt.txt |
+| 7 | Curricular Practical Training (CPT) | TXT | documents/oie_cpt.txt |
+| 8 | Tax Information (Financial Aid) | TXT | documents/tax_info.txt |
+| 9 | Tax Resources for International Students | TXT | documents/oie_tax_resources.txt |
+| 10 | Travel Guidelines for International Students | TXT | documents/oie_travel.txt |
 
 ---
 
 ## Chunking Strategy
 
-<!-- Describe your chunking approach with enough specificity that someone else could reproduce it.
-     Include:
-     - Chunk size (characters or tokens) and why that size fits your documents
-     - Overlap size and why (or why not) you used overlap
-     - Any preprocessing you did before chunking (e.g., stripping HTML, removing headers)
-     - What your final chunk count was across all documents -->
+**Chunk size:** 1000 characters
 
-**Chunk size:**
+**Overlap:** 100 characters (10%)
 
-**Overlap:**
+**Why these choices fit your documents:** The documents are a mix of long-form PDFs (the 65-chunk MSCS Handbook) and shorter FAQ/guideline pages. A 1000-character chunk is large enough to capture complete paragraphs and policy explanations without splitting related information across boundaries. The 10% overlap (100 characters) provides enough context bridging so that key terms near chunk boundaries aren't lost — important for immigration and academic terminology that may span sentences. Text is preprocessed to normalize line endings (`\r\n` → `\n`), strip trailing whitespace, and collapse runs of 3+ blank lines to 2 (preserving paragraph breaks without excessive gaps).
 
-**Why these choices fit your documents:**
-
-**Final chunk count:**
+**Final chunk count:** 195 chunks across 10 documents
 
 ---
 
 ## Embedding Model
 
-<!-- Name the embedding model you used and explain your choice.
-     Then answer: if you were deploying this system for real users and cost wasn't a constraint,
-     what tradeoffs would you weigh in choosing a different model?
-     Consider: context length limits, multilingual support, accuracy on domain-specific text,
-     latency, and local vs. API-hosted. -->
+**Model used:** `all-MiniLM-L6-v2` from `sentence-transformers`. This model runs entirely locally (no API key, no rate limits) and produces 384-dimensional embeddings. It is loaded once at startup and cached for reuse across all queries.
 
-**Model used:**
-
-**Production tradeoff reflection:**
+**Production tradeoff reflection:** If cost weren't a constraint, I'd consider upgrading from all-MiniLM-L6-v2 (384-dimension, 256-token context window) to a larger model like `BAAI/bge-large-en-v1.5` (1024-dimension, 512-token context window). The larger context window would better capture long FAQ entries and policy paragraphs without splitting them mid-sentence during embedding, and the higher-dimensional embeddings would improve retrieval precision for domain-specific queries that use specialized immigration or academic terminology. The tradeoff is increased latency and storage — larger embeddings mean a bigger vector index and slower similarity searches — but for a production system serving international students who need accurate, up-to-date answers about visas and degree requirements, the accuracy gain outweighs the performance cost.
 
 ---
 

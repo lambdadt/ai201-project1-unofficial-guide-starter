@@ -8,36 +8,19 @@ Python 3.12+. Virtual environment at `.venv/`. Dependencies managed with `pip` +
 
 ---
 
-## Build / Lint / Test Commands
+## Build / Test Commands
 
 ### Environment setup
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+uv pip install -r requirements.txt
+uv pip install pdfplumber
 ```
 
 ### Run the pipeline
 
 ```bash
-python main.py
-```
-
-### Linting (ruff)
-
-```bash
-# Install ruff if not already available
-pip install ruff
-
-# Check for issues (no auto-fix)
-ruff check .
-
-# Auto-fix safe issues
-ruff check --fix .
-
-# Format code
-ruff format .
+uv run python main.py
 ```
 
 ### Testing (pytest)
@@ -100,7 +83,6 @@ cp .env.example .env
 
 ### Formatting
 
-- **Formatter**: ruff. Use `ruff format .` before committing.
 - **Line length**: 100 characters (configured in `pyproject.toml` as `[tool.ruff] line-length = 100`).
 - **Indentation**: 4 spaces. No tabs.
 - **Trailing commas**: Use trailing commas in multi-line collections, dicts, and call expressions.

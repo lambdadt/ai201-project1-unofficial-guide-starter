@@ -26,17 +26,41 @@ cp .env.example .env
 ### Run the pipeline
 
 ```bash
-uv run python main.py
+# Full pipeline: ingest → embed → answer 5 sample queries
+uv run main.py
 ```
 
-This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, splits into chunks (1000 characters with 100-character overlap), embeds them with `all-MiniLM-L6-v2`, and stores vectors in a local ChromaDB. It then runs five sample queries (`What is OPT?`, etc.) and prints the top 3 retrieved chunks per query with distance scores.
+This loads all `.txt` and `.pdf` files from `documents/`, cleans the text, splits into chunks (1000 characters with 100-character overlap), embeds them with `all-MiniLM-L6-v2`, and stores vectors in a local ChromaDB. It then runs five sample queries through the full retrieval + grounded generation pipeline.
 
-Re-running is safe: files already in ChromaDB are skipped, so only new or changed documents get embedded.
+**CLI flags:**
 
 ```bash
-# Skip embedding entirely (run retrieval on the existing ChromaDB):
-uv run python main.py --skip-embed
+# Skip embedding (use existing ChromaDB):
+uv run main.py --skip-embed
+
+# Ask a single question:
+uv run main.py --query "How do I apply for CPT?"
+
+# Interactive CLI chat loop (type /quit to exit):
+uv run main.py --interactive
+
+# Launch Gradio web interface:
+uv run main.py --interface
+
+# Adjust number of chunks retrieved per query (default: 5):
+uv run main.py --top-k 3 --query "What is OPT?"
+
+# Combine flags:
+uv run main.py --skip-embed --interactive
 ```
+
+**Running the Gradio interface standalone:**
+
+```bash
+uv run interface.py
+```
+
+Re-running ingestion is safe: files already in ChromaDB are skipped, so only new or changed documents get embedded.
 
 To reset the vector store, delete the `chroma_db/` directory and re-run.
 
@@ -93,16 +117,50 @@ This knowledge is valuable because international students must navigate requirem
 
 ## Grounded Generation
 
-<!-- Explain how your system enforces grounding — how does it prevent the LLM from answering
-     beyond the retrieved documents?
-     Describe both your system prompt (what instruction you gave the model) and any structural
-     choices (e.g., how you formatted the context, whether you filtered low-relevance chunks).
-     Do not just say "I told it to use the documents" — show the actual instruction or explain
-     the mechanism. -->
-
 **System prompt grounding instruction:**
 
-**How source attribution is surfaced in the response:**
+```
+CRITICAL RULES — YOU MUST FOLLOW THESE EXACTLY:
+
+1. Answer using ONLY the information provided in the documents below. Do NOT use any
+   outside knowledge, general training data, common sense, or facts you may have
+   learned elsewhere.
+2. If the documents do not contain enough information to answer the question, respond
+   with exactly this sentence: "I don't have enough information on that." Do not
+   elaborate or explain why.
+3. Cite the source of each piece of information by putting the document filename in
+   brackets, e.g. [oie_opt.txt].
+
+These rules are mandatory. Violating them produces incorrect answers.
+```
+
+The prompt uses mandatory language ("MUST", "CRITICAL") and numbered rules rather than
+suggestions. Rule 2 explicitly forbids the model from falling back on general knowledge — it
+must confess ignorance rather than fabricate. Rule 3 requires inline citations so the user
+can verify claims against the source documents.
+
+**How context is formatted:**
+
+Each retrieved chunk is delimited by a source header and passed inline in the user message:
+```
+Question: {query}
+
+Documents:
+--- [1] oie_opt.txt ---
+(content of chunk 1)
+
+--- [2] oie_opt.txt ---
+(content of chunk 2)
+...
+```
+
+**Structural grounding choices:**
+
+- **Temperature set to 0.2** — low temperature reduces the model's creative "filling in" behavior, making it more likely to stick to the provided context.
+- **`max_tokens` capped at 1024** — prevents the model from rambling beyond what the context supports.
+- **Source attribution is programmatically guaranteed, not LLM-dependent.** The `_build_sources()` function in `generate.py` compiles the source list from the actual chunks passed to the LLM. Even if the model hallucinates a citation or omits one, the user always sees the real retrieved sources with filenames, chunk IDs, distance scores, and content snippets. The LLM's job is only to answer the question; source display is controlled entirely in code.
+
+**Verification:** Tested "What is the capital of France?" — the model responded "I don't have enough information on that." despite knowing Paris from training data, confirming the grounding instruction is enforced rather than merely suggested.
 
 ---
 
